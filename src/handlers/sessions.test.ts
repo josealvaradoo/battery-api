@@ -1,0 +1,108 @@
+import { describe, test, expect, mock, beforeEach } from "bun:test";
+import type { SessionsData } from "../lib/sessions/type";
+
+const sample: SessionsData = {
+  start_date: "2026-01-15",
+  end_date: "2026-01-15",
+  sessions: [
+    {
+      start_time: "10:25",
+      end_time: "10:40",
+      registry: [{ time: "10:25", output: 227.2, input: 5.4 }],
+      start_date: "2026-01-15",
+      end_date: "2026-01-15",
+    },
+  ],
+  rows: [{ time: "10:25", output: 227.2, input: 5.4 }],
+};
+
+const mockGetSessions = mock(async (): Promise<SessionsData> => sample);
+
+mock.module("../services/sessions.service", () => ({
+  default: { getSessions: mockGetSessions },
+  buildSessions: () => [],
+}));
+
+import { sessions } from "./sessions";
+
+const fmt = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const today = fmt(new Date());
+const tomorrowPlus = (days: number): string => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return fmt(d);
+};
+
+describe("GET /sessions", () => {
+  beforeEach(() => {
+    mockGetSessions.mockClear();
+    mockGetSessions.mockResolvedValue(sample);
+  });
+
+  test("defaults to today (server local TZ) when no params given", async () => {
+    const res = await sessions.request("/");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(mockGetSessions).toHaveBeenCalledWith(today, today);
+    expect(body.data).toEqual(sample);
+  });
+
+  test("passes an explicit valid range through", async () => {
+    const res = await sessions.request("/?start_date=2026-01-14&end_date=2026-01-15");
+    expect(res.status).toBe(200);
+    expect(mockGetSessions).toHaveBeenCalledWith("2026-01-14", "2026-01-15");
+  });
+
+  test("mirrors a single given date to the other param", async () => {
+    const res = await sessions.request("/?start_date=2026-01-15");
+    expect(res.status).toBe(200);
+    expect(mockGetSessions).toHaveBeenCalledWith("2026-01-15", "2026-01-15");
+  });
+
+  test("returns 200 with empty arrays when upstream has no data", async () => {
+    mockGetSessions.mockResolvedValueOnce({
+      start_date: "2026-01-15",
+      end_date: "2026-01-15",
+      sessions: [],
+      rows: [],
+    });
+    const res = await sessions.request("/?start_date=2026-01-15&end_date=2026-01-15");
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.rows).toEqual([]);
+    expect(body.data.sessions).toEqual([]);
+  });
+
+  test.each([
+    ["malformed date", "/?start_date=2026/01/15"],
+    ["impossible date 2026-02-30", "/?start_date=2026-02-30&end_date=2026-02-30"],
+    ["start after end", "/?start_date=2026-01-16&end_date=2026-01-15"],
+    ["range over 7 days", "/?start_date=2026-01-15&end_date=2026-01-22"],
+    ["end beyond tomorrow", `/?start_date=${tomorrowPlus(2)}&end_date=${tomorrowPlus(2)}`],
+  ])("returns 400 for %s and does not call the service", async (_label, path) => {
+    const res = await sessions.request(path);
+    const body = await res.json();
+    expect(res.status).toBe(400);
+    expect(typeof body.error).toBe("string");
+    expect(mockGetSessions).not.toHaveBeenCalled();
+  });
+
+  test("allows a range ending tomorrow and spanning exactly 7 days", async () => {
+    const end = tomorrowPlus(1);
+    const d = new Date();
+    d.setDate(d.getDate() - 5);
+    const res = await sessions.request(`/?start_date=${fmt(d)}&end_date=${end}`);
+    expect(res.status).toBe(200);
+    expect(mockGetSessions).toHaveBeenCalledWith(fmt(d), end);
+  });
+
+  test("returns 502 when the upstream service throws", async () => {
+    mockGetSessions.mockRejectedValueOnce(new Error("Failed to fetch data"));
+    const res = await sessions.request("/");
+    const body = await res.json();
+    expect(res.status).toBe(502);
+    expect(body.error).toBe("Failed to fetch data");
+  });
+});
