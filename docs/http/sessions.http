@@ -1,0 +1,21 @@
+@url = http://localhost:3000
+@api_key = YOUR_API_KEY
+
+### GET /sessions — today (default)
+GET {{url}}/sessions
+x-api-key: {{api_key}}
+
+### GET /sessions — explicit range (max 7 days, end_date up to tomorrow)
+GET {{url}}/sessions?start_date=2026-01-14&end_date=2026-01-15
+x-api-key: {{api_key}}
+
+### GET /sessions — last 24 h (yesterday to tomorrow)
+GET {{url}}/sessions?start_date=2026-01-14&end_date=2026-01-16
+Authorization: Bearer {{jwt}}
+
+### GET /sessions — invalid range (expect 400)
+GET {{url}}/sessions?start_date=2026-01-16&end_date=2026-01-15
+x-api-key: {{api_key}}
+
+### GET /sessions — unauthenticated (expect 401)
+GET {{url}}/sessions
