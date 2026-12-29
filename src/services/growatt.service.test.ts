@@ -81,6 +81,27 @@ describe("GrowattService.getHistoricalData", () => {
     ]);
   });
 
+  test("present camelCase 0 wins over snake_case nonzero, and snake_case 0 does not mask camelCase", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        error_code: 0,
+        data: {
+          datas: [
+            { time: "2026-01-15 10:00:00", outPutPower: 0, pAcInPut: 0, pac_to_local_load: 999, pac_to_user_total: 777 },
+            { time: "2026-01-15 10:01:00", outPutPower: 5, pAcInPut: 6, pac_to_local_load: 0, pac_to_user_total: 0 },
+          ],
+        },
+      }),
+    } as Response);
+
+    await expect(GrowattService.getHistoricalData("2026-01-15")).resolves.toEqual([
+      { date: "2026-01-15", time: "10:00:00", output: 0, input: 0 },
+      { date: "2026-01-15", time: "10:01:00", output: 5, input: 6 },
+    ]);
+  });
+
   test("throws when Growatt returns error_code != 0", async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
