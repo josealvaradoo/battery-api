@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe("GrowattService.getHistoricalData", () => {
-  test("maps pac_to_local_load to output and pac_to_user_total to input", async () => {
+  test("maps live storage fields outPutPower to output and pAcInPut to input", async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -33,8 +33,8 @@ describe("GrowattService.getHistoricalData", () => {
         error_code: 0,
         data: {
           datas: [
-            { time: "2026-01-15 10:25:00", pac_to_local_load: 227.2, pac_to_user_total: 5.4 },
-            { time: "2026-01-15 10:30:00", pac_to_local_load: 541.6, pac_to_user_total: 0 },
+            { time: "2026-01-15 10:25:00", outPutPower: 227.2, pAcInPut: 5.4, pacToUser: 0 },
+            { time: "2026-01-15 10:30:00", outPutPower: 541.6, pAcInPut: 0, pacToUser: 0 },
           ],
         },
       }),
@@ -57,7 +57,7 @@ describe("GrowattService.getHistoricalData", () => {
     expect(String(init.body)).toContain("deviceType=storage");
   });
 
-  test("falls back to plocal_load_total and maps nulls to 0", async () => {
+  test("falls back to snake_case fields when camelCase are absent, and maps nulls to 0", async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -65,9 +65,9 @@ describe("GrowattService.getHistoricalData", () => {
         error_code: 0,
         data: {
           datas: [
-            { time: "2026-01-15 10:00:00", plocal_load_total: 12.5, pac_to_user_total: null },
-            { time: "2026-01-15 10:05:00", pac_to_local_load: null, plocal_load_total: null },
-            { pac_to_local_load: 99, pac_to_user_total: 1 },
+            { time: "2026-01-15 10:00:00", plocal_load_total: 12.5, pac_to_user_total: 27.6 },
+            { time: "2026-01-15 10:05:00", outPutPower: null, pac_to_local_load: null, plocal_load_total: null, pac_to_user_total: null },
+            { outPutPower: 99, pAcInPut: 1 },
           ],
         },
       }),
@@ -76,7 +76,7 @@ describe("GrowattService.getHistoricalData", () => {
     const rows = await GrowattService.getHistoricalData("2026-01-15");
 
     expect(rows).toEqual([
-      { date: "2026-01-15", time: "10:00:00", output: 12.5, input: 0 },
+      { date: "2026-01-15", time: "10:00:00", output: 12.5, input: 27.6 },
       { date: "2026-01-15", time: "10:05:00", output: 0, input: 0 },
     ]);
   });

@@ -7,6 +7,8 @@ const DISCHARGING_STATUS = [2, 3];
 /** One row of the V4 `queryHistoricalData` `datas` array (fields we consume). */
 type GrowattHistoricalRow = {
   time?: unknown;
+  outPutPower?: unknown;
+  pAcInPut?: unknown;
   pac_to_local_load?: unknown;
   plocal_load_total?: unknown;
   pac_to_user_total?: unknown;
@@ -29,10 +31,12 @@ const toFiniteNumber = (value: unknown): number | undefined => {
 
 /**
  * Map one Growatt historical row to a HistoricalRecord.
- * Field mapping inferred from https://docs.growatt.toronquey.top/ :
- * output (home consumption) = pac_to_local_load ?? plocal_load_total,
- * input (grid import) = pac_to_user_total. Missing/null/invalid values become 0;
- * rows without a parseable `time` ("YYYY-MM-DD HH:mm:ss") are dropped.
+ * Confirmed against a live storage payload (2026-12-29): this device family
+ * returns camelCase fields — output (load fed by the inverter) = outPutPower,
+ * input (grid import) = pAcInPut — and never the snake_case fields from the
+ * generic V4 model at https://docs.growatt.toronquey.top/, which are kept as
+ * fallbacks for device types that populate them. Missing/null/invalid values
+ * become 0; rows without a parseable `time` ("YYYY-MM-DD HH:mm:ss") are dropped.
  */
 const mapHistoricalRow = (row: GrowattHistoricalRow): HistoricalRecord | null => {
   if (typeof row.time !== "string" || row.time.length < 19) return null;
@@ -42,8 +46,12 @@ const mapHistoricalRow = (row: GrowattHistoricalRow): HistoricalRecord | null =>
   return {
     date,
     time,
-    output: toFiniteNumber(row.pac_to_local_load) ?? toFiniteNumber(row.plocal_load_total) ?? 0,
-    input: toFiniteNumber(row.pac_to_user_total) ?? 0,
+    output:
+      toFiniteNumber(row.outPutPower) ??
+      toFiniteNumber(row.pac_to_local_load) ??
+      toFiniteNumber(row.plocal_load_total) ??
+      0,
+    input: toFiniteNumber(row.pAcInPut) ?? toFiniteNumber(row.pac_to_user_total) ?? 0,
   };
 };
 
