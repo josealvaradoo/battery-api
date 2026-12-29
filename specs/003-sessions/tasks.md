@@ -1,0 +1,8 @@
+# Tasks — 003 Sessions Endpoint
+
+- [x] T1 (FR-3, FR-4): `GrowattService.getHistoricalData` + mapper tests — `src/services/growatt.service.ts`
+- [x] T2 (FR-5, FR-6): `SessionsService.buildSessions/getSessions` + classifier tests — `src/services/sessions.service.ts`
+- [x] T3 (FR-1, FR-2, FR-7, FR-8): `GET /sessions` handler + validation/502 tests — `src/handlers/sessions.ts`
+- [x] T4 (FR-9): auth mount in `src/index.ts` + 401 integration test
+- [x] T5: `docs/http/sessions.http` + `CHANGELOG.md` 0.6.0
+- [x] T6: full `bun test` + `bun run build`, atomic commits on `feature/sessions`
