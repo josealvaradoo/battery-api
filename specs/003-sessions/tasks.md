@@ -6,3 +6,5 @@
 - [x] T4 (FR-9): auth mount in `src/index.ts` + 401 integration test
 - [x] T5: `docs/http/sessions.http` + `CHANGELOG.md` 0.6.0
 - [x] T6: full `bun test` + `bun run build`, atomic commits on `feature/sessions`
+
+Slice boundary: 787 authored lines across 3 commits on feature/sessions (tests+specs included); exceeds the ~400-line review slice guideline.
