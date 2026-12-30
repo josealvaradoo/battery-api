@@ -24,7 +24,7 @@ const mockGetCurrent = mock(async (): Promise<unknown> => ({
   start_time: "23:55",
   end_time: "00:10",
   duration: 45,
-  expected_recovery_time: "01:55",
+  expected_restore_time: "01:55",
 }));
 
 mock.module("../services/sessions.service", () => ({
@@ -60,7 +60,7 @@ describe("GET /sessions", () => {
       start_time: "23:55",
       end_time: "00:10",
       duration: 45,
-      expected_recovery_time: "01:55",
+      expected_restore_time: "01:55",
     });
   });
 
@@ -196,7 +196,7 @@ describe("GET /sessions", () => {
       start_time: "23:55",
       end_time: "00:10",
       duration: 45,
-      expected_recovery_time: "01:55",
+      expected_restore_time: "01:55",
     });
     expect(mockGetCurrent).toHaveBeenCalledTimes(1);
   });

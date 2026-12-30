@@ -204,7 +204,7 @@ describe("SessionsService.getCurrentSession", () => {
       start_time: "23:55",
       end_time: "00:10",
       duration: 45,
-      expected_recovery_time: "01:55",
+      expected_restore_time: "01:55",
     });
     // Only yesterday + today were queried: the cached avg avoided the 7-day fetch.
     expect(mockHistorical.mock.calls.map((c) => c[0])).toEqual(["2026-01-15", "2026-01-16"]);
@@ -226,7 +226,7 @@ describe("SessionsService.getCurrentSession", () => {
       start_time: "00:20",
       end_time: "00:35",
       duration: 30,
-      expected_recovery_time: "00:40",
+      expected_restore_time: "00:40",
     });
   });
 

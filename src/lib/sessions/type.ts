@@ -38,7 +38,7 @@ export type CurrentSession = {
   /** Minutes elapsed since the session started (now - start, floored). */
   duration: number;
   /** "HH:mm" estimated recovery: start + weighted avg duration (see getAverageDuration). */
-  expected_recovery_time: string;
+  expected_restore_time: string;
 };
 
 /** Internal record carried from the Growatt mapper to the sessions service. */

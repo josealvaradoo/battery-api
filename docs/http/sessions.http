@@ -38,9 +38,9 @@ x-api-key: {{api_key}}
 GET {{url}}/sessions/today
 
 ### GET /sessions/current — outage session in progress (queries yesterday + today)
-# Response: { "data": { "start_date": "2026-01-15", "end_date": "2026-01-16", "start_time": "23:55", "end_time": "00:10", "duration": 45, "expected_recovery_time": "01:55" } }
+# Response: { "data": { "start_date": "2026-01-15", "end_date": "2026-01-16", "start_time": "23:55", "end_time": "00:10", "duration": 45, "expected_restore_time": "01:55" } }
 # duration = minutes elapsed since the session started; end_time = last outage row observed so far.
-# expected_recovery_time = start_time + avg_duration (weighted average of the last 7 complete days,
+# expected_restore_time = start_time + avg_duration (weighted average of the last 7 complete days,
 # cached 7 days — a cached value is reused, never recomputed). When no session is ongoing: { "data": null }
 GET {{url}}/sessions/current
 x-api-key: {{api_key}}

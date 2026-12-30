@@ -159,7 +159,7 @@ class SessionsService {
    * picks the last session (the only one that can still be ongoing: its
    * `end_time` is null when it touches the end of the range). `duration` is
    * the minutes elapsed since the session start up to `now`; `end_time` is
-   * the last outage row observed so far. `expected_recovery_time` is
+   * the last outage row observed so far. `expected_restore_time` is
    * start + avg_duration, where the average comes from getAverageDuration()
    * — served from the 7-day Memory cache when present, never recomputed.
    * The average is only requested when a session is actually ongoing.
@@ -183,7 +183,7 @@ class SessionsService {
       start_time: current.start_time,
       end_time: lastRow ? lastRow.time : current.start_time,
       duration,
-      expected_recovery_time: formatLocalTime(expectedRecovery),
+      expected_restore_time: formatLocalTime(expectedRecovery),
     };
   }
 }
