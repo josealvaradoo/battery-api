@@ -34,6 +34,30 @@ sessions.get("/avg-duration", async (c) => {
   }
 });
 
+// Get today's outage sessions and rows (no date params needed), by HTTP
+sessions.get("/today", async (c) => {
+  const today = formatLocalDate(new Date());
+
+  try {
+    const data = await SessionsService.getSessions(today, today);
+    // `rows=no` omits the (large) flat row list, same as GET /sessions.
+    const responseData = c.req.query().rows === "no" ? { ...data, rows: [] } : data;
+    return c.json({ data: responseData }, 200);
+  } catch (error) {
+    return c.json({ error: (error as Error).message }, 502);
+  }
+});
+
+// Get the outage session currently in progress (data null when none), by HTTP
+sessions.get("/current", async (c) => {
+  try {
+    const data = await SessionsService.getCurrentSession();
+    return c.json({ data }, 200);
+  } catch (error) {
+    return c.json({ error: (error as Error).message }, 502);
+  }
+});
+
 // Get outage sessions and rows for a date range, by HTTP
 sessions.get("/", async (c) => {
   const query = c.req.query();

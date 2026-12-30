@@ -1,4 +1,5 @@
 import type {
+  CurrentSession,
   HistoricalRecord,
   OutageSession,
   SessionRow,
@@ -16,6 +17,17 @@ const formatLocalDate = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
     date.getDate(),
   ).padStart(2, "0")}`;
+
+/** Format a Date as "HH:mm" in server local time. */
+const formatLocalTime = (date: Date): string =>
+  `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+
+/** Shift a date by whole days, without UTC drift. */
+const shiftDays = (date: Date, days: number): Date => {
+  const shifted = new Date(date);
+  shifted.setDate(shifted.getDate() + days);
+  return shifted;
+};
 
 const toTimestamp = (record: HistoricalRecord): number =>
   Date.parse(`${record.date}T${record.time}`);
@@ -117,16 +129,17 @@ class SessionsService {
    * plain mean would. With no sessions the result is 0. The result is
    * cached in Memory for 7 days (a cached 0 is valid) and only cached on
    * success, so errors are never served from cache.
+   *
+   * `referenceDate` anchors "today" (defaults to now); the window is
+   * referenceDate-7 .. referenceDate-1 in server local time.
    */
-  public async getAverageDuration(): Promise<number> {
+  public async getAverageDuration(referenceDate: Date = new Date()): Promise<number> {
     const memory = Memory.getInstance();
     const cached = memory.get<number>(AVG_DURATION_CACHE_KEY);
     if (cached !== null) return cached;
 
-    const end = new Date();
-    end.setDate(end.getDate() - 1);
-    const start = new Date();
-    start.setDate(start.getDate() - 7);
+    const end = shiftDays(referenceDate, -1);
+    const start = shiftDays(referenceDate, -7);
 
     const { sessions } = await this.getSessions(formatLocalDate(start), formatLocalDate(end));
 
@@ -137,6 +150,41 @@ class SessionsService {
 
     memory.set(AVG_DURATION_CACHE_KEY, avg, AVG_DURATION_CACHE_TTL_SECONDS);
     return avg;
+  }
+
+  /**
+   * The outage session in progress right now, or null when none is ongoing.
+   *
+   * Queries yesterday + today merged (so a pre-midnight start is found),
+   * picks the last session (the only one that can still be ongoing: its
+   * `end_time` is null when it touches the end of the range). `duration` is
+   * the minutes elapsed since the session start up to `now`; `end_time` is
+   * the last outage row observed so far. `expected_recovery_time` is
+   * start + avg_duration, where the average comes from getAverageDuration()
+   * — served from the 7-day Memory cache when present, never recomputed.
+   * The average is only requested when a session is actually ongoing.
+   */
+  public async getCurrentSession(now: Date = new Date()): Promise<CurrentSession | null> {
+    const yesterday = shiftDays(now, -1);
+    const { sessions } = await this.getSessions(formatLocalDate(yesterday), formatLocalDate(now));
+
+    const current = sessions[sessions.length - 1];
+    if (!current || current.end_time !== null) return null;
+
+    const lastRow = current.registry[current.registry.length - 1];
+    const start = new Date(`${current.start_date}T${current.start_time}:00`);
+    const duration = Math.max(0, Math.floor((now.getTime() - start.getTime()) / 60_000));
+    const avgDuration = await this.getAverageDuration(now);
+    const expectedRecovery = new Date(start.getTime() + avgDuration * 60_000);
+
+    return {
+      start_date: current.start_date,
+      end_date: current.end_date,
+      start_time: current.start_time,
+      end_time: lastRow ? lastRow.time : current.start_time,
+      duration,
+      expected_recovery_time: formatLocalTime(expectedRecovery),
+    };
   }
 }
 

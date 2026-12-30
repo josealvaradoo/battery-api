@@ -18,9 +18,21 @@ const sample: SessionsData = {
 
 const mockGetSessions = mock(async (): Promise<SessionsData> => sample);
 const mockGetAverage = mock(async (): Promise<number> => 180);
+const mockGetCurrent = mock(async (): Promise<unknown> => ({
+  start_date: "2026-01-15",
+  end_date: "2026-01-16",
+  start_time: "23:55",
+  end_time: "00:10",
+  duration: 45,
+  expected_recovery_time: "01:55",
+}));
 
 mock.module("../services/sessions.service", () => ({
-  default: { getSessions: mockGetSessions, getAverageDuration: mockGetAverage },
+  default: {
+    getSessions: mockGetSessions,
+    getAverageDuration: mockGetAverage,
+    getCurrentSession: mockGetCurrent,
+  },
   buildSessions: () => [],
 }));
 
@@ -41,6 +53,15 @@ describe("GET /sessions", () => {
     mockGetSessions.mockResolvedValue(sample);
     mockGetAverage.mockClear();
     mockGetAverage.mockResolvedValue(180);
+    mockGetCurrent.mockClear();
+    mockGetCurrent.mockResolvedValue({
+      start_date: "2026-01-15",
+      end_date: "2026-01-16",
+      start_time: "23:55",
+      end_time: "00:10",
+      duration: 45,
+      expected_recovery_time: "01:55",
+    });
   });
 
   test("defaults to today (server local TZ) when no params given", async () => {
@@ -131,6 +152,67 @@ describe("GET /sessions", () => {
   test("GET /avg-duration returns 502 when the service throws", async () => {
     mockGetAverage.mockRejectedValueOnce(new Error("Failed to fetch data"));
     const res = await sessions.request("/avg-duration");
+    const body = await res.json();
+
+    expect(res.status).toBe(502);
+    expect(body.error).toBe("Failed to fetch data");
+  });
+
+  test("GET /today queries only today (server local TZ), no params needed", async () => {
+    const res = await sessions.request("/today");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(mockGetSessions).toHaveBeenCalledWith(today, today);
+    expect(body.data).toEqual(sample);
+  });
+
+  test("GET /today honours rows=no", async () => {
+    const res = await sessions.request("/today?rows=no");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.rows).toEqual([]);
+    expect(body.data.sessions).toEqual(sample.sessions);
+  });
+
+  test("GET /today returns 502 when the service throws", async () => {
+    mockGetSessions.mockRejectedValueOnce(new Error("Failed to fetch data"));
+    const res = await sessions.request("/today");
+    const body = await res.json();
+
+    expect(res.status).toBe(502);
+    expect(body.error).toBe("Failed to fetch data");
+  });
+
+  test("GET /current returns the ongoing session", async () => {
+    const res = await sessions.request("/current");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toEqual({
+      start_date: "2026-01-15",
+      end_date: "2026-01-16",
+      start_time: "23:55",
+      end_time: "00:10",
+      duration: 45,
+      expected_recovery_time: "01:55",
+    });
+    expect(mockGetCurrent).toHaveBeenCalledTimes(1);
+  });
+
+  test("GET /current returns data null when no session is ongoing", async () => {
+    mockGetCurrent.mockResolvedValueOnce(null);
+    const res = await sessions.request("/current");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toBeNull();
+  });
+
+  test("GET /current returns 502 when the service throws", async () => {
+    mockGetCurrent.mockRejectedValueOnce(new Error("Failed to fetch data"));
+    const res = await sessions.request("/current");
     const body = await res.json();
 
     expect(res.status).toBe(502);

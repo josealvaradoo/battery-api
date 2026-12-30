@@ -181,3 +181,63 @@ describe("SessionsService.getSessions", () => {
     expect(data.sessions).toEqual([]);
   });
 });
+
+describe("SessionsService.getCurrentSession", () => {
+  beforeEach(() => {
+    mockHistorical.mockClear();
+    for (const k of Object.keys(byDate)) delete byDate[k];
+    Memory.getInstance().delete("sessions-avg-duration");
+  });
+
+  test("cross-midnight ongoing session: duration from start, recovery = start + cached avg", async () => {
+    // Session started yesterday 23:55 and is still ongoing today; now is 00:40.
+    byDate["2026-01-15"] = [rec("2026-01-15", "23:50:00", 0, 20), rec("2026-01-15", "23:55:00", 200)];
+    byDate["2026-01-16"] = [rec("2026-01-16", "00:05:00", 210), rec("2026-01-16", "00:10:00", 220)];
+    // Cached avg (7-day TTL entry) must be reused, never recomputed.
+    Memory.getInstance().set("sessions-avg-duration", 120, 7 * 24 * 60 * 60);
+
+    const current = await SessionsService.getCurrentSession(new Date(2026, 0, 16, 0, 40));
+
+    expect(current).toEqual({
+      start_date: "2026-01-15",
+      end_date: "2026-01-16",
+      start_time: "23:55",
+      end_time: "00:10",
+      duration: 45,
+      expected_recovery_time: "01:55",
+    });
+    // Only yesterday + today were queried: the cached avg avoided the 7-day fetch.
+    expect(mockHistorical.mock.calls.map((c) => c[0])).toEqual(["2026-01-15", "2026-01-16"]);
+  });
+
+  test("computes the average (today-7..yesterday) on a cache miss", async () => {
+    // One 20-row session on 2026-01-14 -> weighted avg = 20 minutes.
+    byDate["2026-01-14"] = Array.from({ length: 20 }, (_, i) =>
+      rec("2026-01-14", `10:${String(i).padStart(2, "0")}:00`, 100),
+    );
+    // Ongoing session today starting 00:20; last observed row 00:35; now 00:50.
+    byDate["2026-01-16"] = [rec("2026-01-16", "00:20:00", 100), rec("2026-01-16", "00:35:00", 100)];
+
+    const current = await SessionsService.getCurrentSession(new Date(2026, 0, 16, 0, 50));
+
+    expect(current).toEqual({
+      start_date: "2026-01-16",
+      end_date: "2026-01-16",
+      start_time: "00:20",
+      end_time: "00:35",
+      duration: 30,
+      expected_recovery_time: "00:40",
+    });
+  });
+
+  test("returns null when the last session already ended (and does not compute the average)", async () => {
+    byDate["2026-01-16"] = [rec("2026-01-16", "08:00:00", 300), rec("2026-01-16", "08:10:00", 0, 15)];
+
+    await expect(SessionsService.getCurrentSession(new Date(2026, 0, 16, 9, 0))).resolves.toBeNull();
+    expect(mockHistorical.mock.calls.map((c) => c[0])).toEqual(["2026-01-15", "2026-01-16"]);
+  });
+
+  test("returns null when there is no data yesterday or today", async () => {
+    await expect(SessionsService.getCurrentSession(new Date(2026, 0, 16, 9, 0))).resolves.toBeNull();
+  });
+});

@@ -12,6 +12,7 @@ mock.module("./services/sessions.service", () => ({
       rows: [],
     })),
     getAverageDuration: mock(async () => 0),
+    getCurrentSession: mock(async () => null),
   },
   buildSessions: () => [],
 }));
@@ -30,6 +31,16 @@ describe("app wiring for /sessions", () => {
 
   test("rejects unauthenticated /sessions/avg-duration with 401", async () => {
     const res = await app.request("/sessions/avg-duration");
+    expect(res.status).toBe(401);
+  });
+
+  test("rejects unauthenticated /sessions/today with 401", async () => {
+    const res = await app.request("/sessions/today");
+    expect(res.status).toBe(401);
+  });
+
+  test("rejects unauthenticated /sessions/current with 401", async () => {
+    const res = await app.request("/sessions/current");
     expect(res.status).toBe(401);
   });
 
