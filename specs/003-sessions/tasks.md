@@ -8,3 +8,4 @@
 - [x] T6: full `bun test` + `bun run build`, atomic commits on `feature/sessions`
 
 Slice boundary: 787 authored lines across 3 commits on feature/sessions (tests+specs included); exceeds the ~400-line review slice guideline.
+- [x] T7 (FR-11, FR-12): GET /sessions/avg-duration + Memory expiry fix — commits 74f5ed5, 4fb1ca4
