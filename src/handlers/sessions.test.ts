@@ -55,6 +55,24 @@ describe("GET /sessions", () => {
     expect(mockGetSessions).toHaveBeenCalledWith("2026-01-14", "2026-01-15");
   });
 
+  test("rows=no empties rows but keeps the sessions", async () => {
+    const res = await sessions.request("/?start_date=2026-01-15&rows=no");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(mockGetSessions).toHaveBeenCalledWith("2026-01-15", "2026-01-15");
+    expect(body.data.rows).toEqual([]);
+    expect(body.data.sessions).toEqual(sample.sessions);
+  });
+
+  test("rows=yes (and any other value) keeps rows", async () => {
+    const res = await sessions.request("/?rows=yes");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.rows).toEqual(sample.rows);
+  });
+
   test("mirrors a single given date to the other param", async () => {
     const res = await sessions.request("/?start_date=2026-01-15");
     expect(res.status).toBe(200);

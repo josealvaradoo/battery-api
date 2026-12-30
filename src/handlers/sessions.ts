@@ -48,7 +48,9 @@ sessions.get("/", async (c) => {
 
   try {
     const data = await SessionsService.getSessions(startDate, endDate);
-    return c.json({ data }, 200);
+    // `rows=no` omits the (large) flat row list; sessions are still computed from it.
+    const responseData = query.rows === "no" ? { ...data, rows: [] } : data;
+    return c.json({ data: responseData }, 200);
   } catch (error) {
     return c.json({ error: (error as Error).message }, 502);
   }
