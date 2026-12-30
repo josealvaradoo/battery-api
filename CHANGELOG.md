@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 (2026-12-29)
+
+---
+
+### Features
+
+- sessions: add GET /sessions endpoint returning 5-minute rows and outage sessions for a date range (default today, max 7 days)
+- sessions: fetch per-day Growatt V4 historical data and detect outage sessions (output > 0, split on >= 60 min gap)
+- sessions: require the same authentication as /status (x-api-key, Bearer JWT, or ?apiKey=)
+- sessions: support rows=no to omit the flat row list while keeping sessions
+- sessions: add GET /sessions/avg-duration with 7-day cached weighted average session duration
+
 ## 0.5.0 (2026-08-17)
 
 ---
