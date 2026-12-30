@@ -3,5 +3,7 @@ services:
     build:
       context: .
       dockerfile: .docker/Dockerfile.production
+    environment:
+      - TZ=${TZ:-America/Caracas}
     ports:
       - 3000:3000
