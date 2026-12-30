@@ -25,7 +25,9 @@ home because street power is cut.
 - FR-7: The response shall be HTTP 200 `{ "data": { start_date, end_date, sessions, rows } }`. A day with no Growatt rows yields empty `rows`/`sessions` for that day, still HTTP 200. The query param `rows=no` shall return `rows: []` (sessions still computed and returned); any other/absent value returns the rows.
 - FR-8: Non-OK Growatt responses, Growatt `error_code != 0`, or network failures shall return HTTP 502 `{ "error": string }`.
 - FR-9: The endpoint shall use the same authentication as `/status` (`x-api-key`, `Authorization: Bearer`, or GET `?apiKey=`), mounted in `src/index.ts` before the route. Unauthenticated requests return HTTP 401.
-- FR-10: No caching shall be introduced. All types live in `src/lib/sessions/type.ts` with no `any`; business logic lives in services, the handler only parses/validates/delegates/responds.
+- FR-10: No caching shall be introduced for `GET /sessions` rows/sessions themselves (the avg-duration cache in FR-12 is the sole exception). All types live in `src/lib/sessions/type.ts` with no `any`; business logic lives in services, the handler only parses/validates/delegates/responds.
+- FR-11: The system shall expose `GET /sessions/avg-duration` returning HTTP 200 `{ "data": { "avg_duration": number } }`. It shall cover the last 7 complete days in server local time (today-7..yesterday), take each session's duration as its `registry` row count (one row ≈ one minute), and compute the duration-weighted average `Σ(d*d)/Σd`, rounded with `Math.round`. No sessions → `0`. Upstream failures shall return HTTP 502 `{ "error": string }`.
+- FR-12: The average-duration result shall be cached in `Memory` under key `sessions-avg-duration` with a 7-day TTL. A cache hit shall return without calling Growatt; an expired entry shall be recomputed. Errors shall not be cached (they return 502 instead).
 
 ## Acceptance Criteria (examples)
 

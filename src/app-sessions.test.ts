@@ -11,6 +11,7 @@ mock.module("./services/sessions.service", () => ({
       sessions: [],
       rows: [],
     })),
+    getAverageDuration: mock(async () => 0),
   },
   buildSessions: () => [],
 }));
@@ -24,6 +25,11 @@ beforeAll(async () => {
 describe("app wiring for /sessions", () => {
   test("rejects unauthenticated requests with 401", async () => {
     const res = await app.request("/sessions");
+    expect(res.status).toBe(401);
+  });
+
+  test("rejects unauthenticated /sessions/avg-duration with 401", async () => {
+    const res = await app.request("/sessions/avg-duration");
     expect(res.status).toBe(401);
   });
 

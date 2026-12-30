@@ -10,6 +10,7 @@
 - sessions: fetch per-day Growatt V4 historical data and detect outage sessions (output > 0, split on >= 60 min gap)
 - sessions: require the same authentication as /status (x-api-key, Bearer JWT, or ?apiKey=)
 - sessions: support rows=no to omit the flat row list while keeping sessions
+- sessions: add GET /sessions/avg-duration with 7-day cached weighted average session duration
 
 ## 0.5.0 (2026-08-17)
 

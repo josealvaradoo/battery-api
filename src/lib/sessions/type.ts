@@ -25,6 +25,8 @@ export type SessionsData = {
   rows: SessionRow[];
 };
 
+export type SessionsAverageDuration = { avg_duration: number };
+
 /** Internal record carried from the Growatt mapper to the sessions service. */
 export type HistoricalRecord = {
   /** "YYYY-MM-DD" taken from the Growatt `time` field. */

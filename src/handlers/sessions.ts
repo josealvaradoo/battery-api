@@ -24,6 +24,16 @@ const daysBetween = (startDate: string, endDate: string): number =>
     (Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000,
   );
 
+// Get the weighted average outage-session duration over the last 7 complete days, by HTTP
+sessions.get("/avg-duration", async (c) => {
+  try {
+    const avg_duration = await SessionsService.getAverageDuration();
+    return c.json({ data: { avg_duration } }, 200);
+  } catch (error) {
+    return c.json({ error: (error as Error).message }, 502);
+  }
+});
+
 // Get outage sessions and rows for a date range, by HTTP
 sessions.get("/", async (c) => {
   const query = c.req.query();

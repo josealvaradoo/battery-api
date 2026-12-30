@@ -17,9 +17,10 @@ const sample: SessionsData = {
 };
 
 const mockGetSessions = mock(async (): Promise<SessionsData> => sample);
+const mockGetAverage = mock(async (): Promise<number> => 180);
 
 mock.module("../services/sessions.service", () => ({
-  default: { getSessions: mockGetSessions },
+  default: { getSessions: mockGetSessions, getAverageDuration: mockGetAverage },
   buildSessions: () => [],
 }));
 
@@ -38,6 +39,8 @@ describe("GET /sessions", () => {
   beforeEach(() => {
     mockGetSessions.mockClear();
     mockGetSessions.mockResolvedValue(sample);
+    mockGetAverage.mockClear();
+    mockGetAverage.mockResolvedValue(180);
   });
 
   test("defaults to today (server local TZ) when no params given", async () => {
@@ -114,6 +117,24 @@ describe("GET /sessions", () => {
     const res = await sessions.request(`/?start_date=${fmt(d)}&end_date=${end}`);
     expect(res.status).toBe(200);
     expect(mockGetSessions).toHaveBeenCalledWith(fmt(d), end);
+  });
+
+  test("GET /avg-duration returns the average duration in minutes", async () => {
+    const res = await sessions.request("/avg-duration");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toEqual({ avg_duration: 180 });
+    expect(mockGetAverage).toHaveBeenCalledTimes(1);
+  });
+
+  test("GET /avg-duration returns 502 when the service throws", async () => {
+    mockGetAverage.mockRejectedValueOnce(new Error("Failed to fetch data"));
+    const res = await sessions.request("/avg-duration");
+    const body = await res.json();
+
+    expect(res.status).toBe(502);
+    expect(body.error).toBe("Failed to fetch data");
   });
 
   test("returns 502 when the upstream service throws", async () => {

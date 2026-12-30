@@ -9,6 +9,7 @@ mock.module("./growatt.service", () => ({
 }));
 
 import SessionsService, { buildSessions } from "./sessions.service";
+import Memory from "../helpers/memory";
 
 const rec = (date: string, time: string, output: number, input = 0): HistoricalRecord => ({
   date,
@@ -122,6 +123,56 @@ describe("SessionsService.getSessions", () => {
     expect(data.sessions).toHaveLength(1);
     expect(data.sessions[0].start_date).toBe("2026-01-14");
     expect(data.sessions[0].end_date).toBe("2026-01-15");
+  });
+
+  // --- getAverageDuration (last 7 complete days: today-7 .. yesterday) ---
+
+  const fmtLocal = (d: Date): string =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const dayOffset = (days: number): string => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return fmtLocal(d);
+  };
+  const minutes = (date: string, count: number): HistoricalRecord[] =>
+    Array.from({ length: count }, (_, i) =>
+      rec(date, `10:${String(i).padStart(2, "0")}:00`, 100),
+    );
+
+  test("weighted average of session durations over today-7..yesterday, then cached", async () => {
+    Memory.getInstance().delete("sessions-avg-duration");
+    byDate[dayOffset(-6)] = minutes(dayOffset(-6), 10);
+    byDate[dayOffset(-1)] = minutes(dayOffset(-1), 20);
+
+    // Σd²/Σd = (100+400)/30 = 16.67 → 17 (simple mean would be 15)
+    await expect(SessionsService.getAverageDuration()).resolves.toBe(17);
+    expect(mockHistorical.mock.calls.map((c) => c[0])).toEqual([
+      dayOffset(-7), dayOffset(-6), dayOffset(-5), dayOffset(-4),
+      dayOffset(-3), dayOffset(-2), dayOffset(-1),
+    ]);
+
+    mockHistorical.mockClear();
+    await expect(SessionsService.getAverageDuration()).resolves.toBe(17);
+    expect(mockHistorical).not.toHaveBeenCalled();
+  });
+
+  test("expired cache entry is recomputed", async () => {
+    byDate[dayOffset(-1)] = minutes(dayOffset(-1), 4);
+    Memory.getInstance().set("sessions-avg-duration", 999, -1);
+    mockHistorical.mockClear();
+
+    await expect(SessionsService.getAverageDuration()).resolves.toBe(4);
+    expect(mockHistorical).toHaveBeenCalledTimes(7);
+  });
+
+  test("returns 0 when there are no sessions in range (and caches it)", async () => {
+    Memory.getInstance().delete("sessions-avg-duration");
+    for (const k of Object.keys(byDate)) delete byDate[k];
+
+    await expect(SessionsService.getAverageDuration()).resolves.toBe(0);
+    mockHistorical.mockClear();
+    await expect(SessionsService.getAverageDuration()).resolves.toBe(0);
+    expect(mockHistorical).not.toHaveBeenCalled();
   });
 
   test("returns empty rows/sessions when Growatt has no data", async () => {

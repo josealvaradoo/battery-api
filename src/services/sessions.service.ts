@@ -4,9 +4,18 @@ import type {
   SessionRow,
   SessionsData,
 } from "../lib/sessions/type";
+import Memory from "../helpers/memory";
 import GrowattService from "./growatt.service";
 
 const SESSION_GAP_MS = 60 * 60 * 1000;
+const AVG_DURATION_CACHE_KEY = "sessions-avg-duration";
+const AVG_DURATION_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+/** Format a Date as "YYYY-MM-DD" in server local time (never UTC via toISOString). */
+const formatLocalDate = (date: Date): string =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate(),
+  ).padStart(2, "0")}`;
 
 const toTimestamp = (record: HistoricalRecord): number =>
   Date.parse(`${record.date}T${record.time}`);
@@ -97,6 +106,37 @@ class SessionsService {
       sessions: buildSessions(sorted),
       rows: sorted.map(toRow),
     };
+  }
+
+  /**
+   * Duration-weighted average outage-session duration, in minutes, over the
+   * last 7 complete days in server local time (today-7..yesterday). A
+   * session's duration is its `registry` row count (one row ≈ one minute,
+   * ongoing sessions count the rows observed). The average is weighted by
+   * duration — Σ(d*d)/Σd, rounded — so longer sessions count more than a
+   * plain mean would. With no sessions the result is 0. The result is
+   * cached in Memory for 7 days (a cached 0 is valid) and only cached on
+   * success, so errors are never served from cache.
+   */
+  public async getAverageDuration(): Promise<number> {
+    const memory = Memory.getInstance();
+    const cached = memory.get<number>(AVG_DURATION_CACHE_KEY);
+    if (cached !== null) return cached;
+
+    const end = new Date();
+    end.setDate(end.getDate() - 1);
+    const start = new Date();
+    start.setDate(start.getDate() - 7);
+
+    const { sessions } = await this.getSessions(formatLocalDate(start), formatLocalDate(end));
+
+    const durations = sessions.map((session) => session.registry.length);
+    const totalDuration = durations.reduce((sum, duration) => sum + duration, 0);
+    const weightedSum = durations.reduce((sum, duration) => sum + duration * duration, 0);
+    const avg = totalDuration === 0 ? 0 : Math.round(weightedSum / totalDuration);
+
+    memory.set(AVG_DURATION_CACHE_KEY, avg, AVG_DURATION_CACHE_TTL_SECONDS);
+    return avg;
   }
 }
 
