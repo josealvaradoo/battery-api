@@ -6,6 +6,7 @@ process.env.DEVICE_SN = "TESTSN";
 process.env.DEVICE_TYPE = "storage";
 
 import GrowattService from "./growatt.service";
+import Memory from "../helpers/memory";
 
 const realFetch = globalThis.fetch;
 let fetchMock: ReturnType<typeof mock>;
@@ -18,6 +19,7 @@ const okJson = (payload: unknown) =>
 beforeEach(() => {
   fetchMock = okJson({ error_code: 0, data: { datas: [] } });
   globalThis.fetch = fetchMock as unknown as typeof fetch;
+  Memory.getInstance().delete("growatt-historical:2026-01-15");
 });
 
 afterEach(() => {
@@ -120,6 +122,47 @@ describe("GrowattService.getHistoricalData", () => {
     } as Response);
 
     await expect(GrowattService.getHistoricalData("2026-01-15")).rejects.toThrow();
+  });
+
+  test("caches a non-empty day: a repeat call for the same date does not refetch", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        error_code: 0,
+        data: { datas: [{ time: "2026-01-15 10:00:00", outPutPower: 10, pAcInPut: 27 }] },
+      }),
+    } as Response);
+
+    const first = await GrowattService.getHistoricalData("2026-01-15");
+    const callsAfterFirst = (fetchMock as unknown as { mock: { calls: unknown[][] } }).mock.calls.length;
+    const second = await GrowattService.getHistoricalData("2026-01-15");
+
+    expect(second).toEqual(first);
+    expect((fetchMock as unknown as { mock: { calls: unknown[][] } }).mock.calls.length).toBe(
+      callsAfterFirst,
+    );
+  });
+
+  test("does not cache an empty day: a repeat call refetches", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ error_code: 0, data: { datas: [] } }),
+    } as Response);
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        error_code: 0,
+        data: { datas: [{ time: "2026-01-15 10:00:00", outPutPower: 10, pAcInPut: 27 }] },
+      }),
+    } as Response);
+
+    await expect(GrowattService.getHistoricalData("2026-01-15")).resolves.toEqual([]);
+    await expect(GrowattService.getHistoricalData("2026-01-15")).resolves.toEqual([
+      { date: "2026-01-15", time: "10:00:00", output: 10, input: 27 },
+    ]);
   });
 
   test("returns [] when datas is missing", async () => {

@@ -1,8 +1,17 @@
 import { Battery } from "../lib/battery/type";
 import type { HistoricalRecord } from "../lib/sessions/type";
+import Memory from "../helpers/memory";
 import { logger } from "../helpers";
 
 const DISCHARGING_STATUS = [2, 3];
+
+/**
+ * Growatt answers an empty day when the same `date` is re-queried within
+ * ~5 minutes, so successful per-day responses are cached briefly in Memory.
+ * Empty responses are never cached (they may be that transient repeat-empty).
+ */
+const HISTORICAL_CACHE_TTL_SECONDS = 240;
+const historicalCacheKey = (date: string): string => `growatt-historical:${date}`;
 
 /** One row of the V4 `queryHistoricalData` `datas` array (fields we consume). */
 type GrowattHistoricalRow = {
@@ -102,6 +111,10 @@ class GrowattService {
    * @throws {Error} When the API request fails or returns error_code != 0
    */
   public async getHistoricalData(date: string): Promise<HistoricalRecord[]> {
+    const cacheKey = historicalCacheKey(date);
+    const cached = Memory.getInstance().get<HistoricalRecord[]>(cacheKey);
+    if (cached !== null) return cached;
+
     try {
       const url = process.env.GROWATT_URL! + "/queryHistoricalData";
       const response = await fetch(url, {
@@ -132,9 +145,13 @@ class GrowattService {
       }
 
       const datas = payload.data?.datas ?? [];
-      return datas
+      const records = datas
         .map(mapHistoricalRow)
         .filter((record): record is HistoricalRecord => record !== null);
+      if (records.length > 0) {
+        Memory.getInstance().set(cacheKey, records, HISTORICAL_CACHE_TTL_SECONDS);
+      }
+      return records;
     } catch (error) {
       logger.error("Growatt historical fetch failed", { error });
       throw error;
