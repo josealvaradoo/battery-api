@@ -19,3 +19,11 @@ x-api-key: {{api_key}}
 
 ### GET /sessions — unauthenticated (expect 401)
 GET {{url}}/sessions
+
+### GET /sessions/avg-duration — weighted average session duration, last 7 complete days (cached 7 days)
+# Response: { "data": { "avg_duration": 180 } }  (minutes; weighted by session duration)
+GET {{url}}/sessions/avg-duration
+x-api-key: {{api_key}}
+
+### GET /sessions/avg-duration — unauthenticated (expect 401)
+GET {{url}}/sessions/avg-duration
