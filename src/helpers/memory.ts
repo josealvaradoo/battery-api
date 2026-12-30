@@ -19,11 +19,11 @@ export default class Memory {
     return Memory._instance;
   }
 
-  public set<T = Value>(key: string, value: T): void {
+  public set<T = Value>(key: string, value: T, ttl = TTL): void {
     // Set the key and its expiration time
     this.data[key] = {
       value,
-      expires: Date.now() + TTL * 1000,
+      expires: Date.now() + ttl * 1000,
     };
   }
 
@@ -34,6 +34,7 @@ export default class Memory {
       // Check if the key exists and if it's still valid
       if (this.data[key].expires < Date.now()) {
         this.delete(key);
+        return null;
       }
 
       return value;
