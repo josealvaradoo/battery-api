@@ -7,8 +7,8 @@ WORKDIR /app
 ENV NODE_ENV="production"
 
 # Growatt timestamps are in the plant timezone; container default UTC shifts
-# "today"/"yesterday" and every HH:mm derived from them.
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
+# "today"/"yesterday" and every HH:mm derived from them. tzdata already ships
+# in this Debian slim base image (apt upgrade path is broken: bullseye pool 404).
 ENV TZ="America/Caracas"
 
 # Install node modules
